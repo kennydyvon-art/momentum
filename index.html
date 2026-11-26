@@ -124,19 +124,19 @@ function toast(m){var t=document.createElement("div");t.className="toast";t.text
 function ds(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 var TD=ds(new Date());
 function addD(s,n){var x=s?new Date(s+"T12:00:00"):new Date();x.setDate(x.getDate()+n);return ds(x)}
-function tog(t){var c=S.log;if(t.d){t.d=0;c[TD]=Math.max(0,(c[TD]||0)-1);return}c[TD]=(c[TD]||0)+1;if(t.rc){t.dd=addD(t.dd&&t.dd>=TD?t.dd:TD,t.rc=="weekly"?7:1);toast("Done. Repeats "+t.rc)}else t.d=1}
+function tog(t){var c=S.log;if(isDone(t)){t.d=0;t.ld="";c[TD]=Math.max(0,(c[TD]||0)-1);return}c[TD]=(c[TD]||0)+1;if(t.rc)t.ld=TD;else t.d=1}
 function stk(h){var n=0,i=h.w.lastIndexOf(1);for(;i>=0&&h.w[i];i--)n++;return n}
 function fmt(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
 var FT={left:1500,id:0};
 function ftick(){FT.left--;if(FT.left<=0){clearInterval(FT.id);FT.id=0;FT.left=1500;S.fs[TD]=(S.fs[TD]||0)+1;save();toast("Focus session complete!");if(S.tab=="stats")render();return}var e=$("fcl");if(e)e.textContent=fmt(FT.left)}
 function ftog(){if(FT.id){clearInterval(FT.id);FT.id=0}else FT.id=setInterval(ftick,1000);render()}
 function fres(){clearInterval(FT.id);FT.id=0;FT.left=1500;render()}
-function dueList(){var k=ds(new Date(S.y,S.m,S.sel)),a=S.tasks.filter(function(t){return t.dd==k});return a.length?'<div style="color:var(--mu);font-size:13px;margin:10px 0 2px">Tasks due</div>'+a.map(function(t){return '<div class="row'+(t.d?' done':'')+'"><span class="chk">'+(t.d?'✓':'')+'</span><span class="t"><b>'+esc(t.n)+'</b></span></div>'}).join(""):''}
+function dueList(){var k=ds(new Date(S.y,S.m,S.sel)),a=S.tasks.filter(function(t){return t.dd==k});return a.length?'<div style="color:var(--mu);font-size:13px;margin:10px 0 2px">Tasks due</div>'+a.map(function(t){return '<div class="row'+(isDone(t)?' done':'')+'"><span class="chk">'+(isDone(t)?'✓':'')+'</span><span class="t"><b>'+esc(t.n)+'</b></span></div>'}).join(""):''}
 function editor(){var t=S.tasks[S.te];
 return '<div class="top"><button class="ic" data-te="-1" aria-label="Back">‹</button><h2>Edit task</h2><span class="ic"></span></div><div class="card ed"><input id="en" value="'+esc(t.n)+'" maxlength="60" aria-label="Title"><textarea id="eo" class="ta" rows="3" placeholder="Notes" aria-label="Notes">'+esc(t.nt||"")+'</textarea><div class="two"><input id="ed2" type="date" value="'+esc(t.dd||"")+'" aria-label="Due date"><input id="et" type="time" value="'+esc(t.t||"")+'" aria-label="Time"></div><div class="two"><select id="ep" aria-label="Priority">'+["Low","Medium","High"].map(function(n,i){return '<option value="'+i+'"'+((t.pr||0)==i?' selected':'')+'>'+n+' priority</option>'}).join("")+'</select><select id="er" aria-label="Repeat">'+[["","No repeat"],["daily","Daily"],["weekly","Weekly"]].map(function(n){return '<option value="'+n[0]+'"'+((t.rc||"")==n[0]?' selected':'')+'>'+n[1]+'</option>'}).join("")+'</select></div><input id="ec" value="'+esc(t.cat||"")+'" placeholder="Category (e.g. Study)" maxlength="20" aria-label="Category"><button class="go2" id="savet">Save task</button></div>'}
 function insights(){var s=stats(),days=[],mx=1,tot=0,i,d;
 for(i=6;i>=0;i--){d=new Date();d.setDate(d.getDate()-i);var c=S.log[ds(d)]||0;tot+=c;mx=Math.max(mx,c);days.push([d.toLocaleDateString("en-GB",{weekday:"short"}).slice(0,2),c])}
-var best=Math.max.apply(null,Object.keys(S.log).map(function(k){return S.log[k]}).concat([0])),od=S.tasks.filter(function(t){return !t.d&&t.dd&&t.dd<TD}).length,
+var best=Math.max.apply(null,Object.keys(S.log).map(function(k){return S.log[k]}).concat([0])),od=S.tasks.filter(function(t){return !t.rc&&!isDone(t)&&t.dd&&t.dd<TD}).length,
 hr=S.habits.length?Math.round(S.habits.reduce(function(a,h){return a+h.w.filter(Boolean).length},0)/(S.habits.length*5)*100):0,
 bs=Math.max.apply(null,S.habits.map(function(h){return Math.max(h.b||0,stk(h))}).concat([0]));
 return '<div class="top"><h2>Stats</h2><span class="ic">◔</span></div><div class="card"><b>Focus timer</b><div class="fcl" id="fcl">'+fmt(FT.left)+'</div><div class="add" style="margin:0"><button class="go2" id="ft">'+(FT.id?'Pause':'Start')+'</button><button class="go2 sec2" id="fr">Reset</button></div><small class="note" style="display:block;padding:8px 0 0">Sessions today: '+(S.fs[TD]||0)+'</small></div>'+
@@ -152,7 +152,7 @@ function askN(){try{if(window.Notification&&Notification.permission=="default")N
 function notify(m){toast(m);try{if(window.Notification&&Notification.permission=="granted")new Notification("Momentum",{body:m})}catch(e){}}
 function chk(){if(!S.notif)return;if(S.rem.d!=TD)S.rem={d:TD};var n=new Date(),now=n.getHours()*60+n.getMinutes();
 var once=function(k,at,m){if(!S.rem[k]&&now>=at&&now<=at+120){S.rem[k]=1;save();notify(m)}};
-S.tasks.forEach(function(t,i){if(!t.d&&t.t&&(t.dd?t.dd==TD:(t.w||0)==0))once("t"+i+t.t,mins(t.t)-S.lead,t.n+" at "+t.t)});
+S.tasks.forEach(function(t,i){if(!isDone(t)&&t.t&&(t.rc=="daily"||(t.dd?t.dd==TD:(t.w||0)==0)))once("t"+i+t.t,mins(t.t)-S.lead,t.n+" at "+t.t)});
 once("plan",mins(S.plan),"Time to plan tomorrow’s tasks.");once("hab",mins(S.hrem),"Log today’s habits.")}
 function cal(){var x=calM(),k=x.indexOf('<div class="card">'),j=x.indexOf('<div class="card"><div style="font-weight:700'),w=S.cv=="w",
 tg='<div class="pills"><button class="pill'+(w?'':' on')+'" data-cv="m">Month</button><button class="pill'+(w?' on':'')+'" data-cv="w">Week</button></div>';
@@ -223,12 +223,13 @@ p.habits.forEach(function(x){if(!S.habits.some(function(h){return h.n==x[0]})){S
 toast(a||b?"Added "+a+" tasks and "+b+" habits":"Already in your plan");render()}
 function $(id){return document.getElementById(id)}
 function key(d){return S.y+"-"+S.m+"-"+d}
-function stats(){var d=S.tasks.filter(function(t){return t.d}).length,tot=S.tasks.length;return{d:d,tot:tot,p:tot?Math.round(d/tot*100):0}}
-function taskRow(t,i,del){var w=["Today","This week","Later"][t.w||0],od=!t.d&&t.dd&&t.dd<TD,sm=[od?"⚠ Overdue":w,t.dd,t.t,t.cat,t.rc?"↻ "+t.rc:"",t.pr==2?"High priority":""].filter(Boolean).join(" · ");
-var r='<button class="row'+(t.d?' done':'')+'" data-t="'+i+'"><span class="chk">'+(t.d?'✓':'')+'</span><span class="t"><b>'+esc(t.n)+'</b><small>'+esc(sm)+'</small></span><span class="tag">'+esc(t.i||'')+'</span></button>';
+function isDone(t){if(!t.rc)return !!t.d;if(!t.ld)return false;if(t.rc=="weekly"){var x=new Date();x.setDate(x.getDate()-((x.getDay()+6)%7));return t.ld>=ds(x)}return t.ld==TD}
+function stats(){var a=S.tasks.filter(function(t){return (t.w||0)==0}),d=a.filter(isDone).length,tot=a.length;return{d:d,tot:tot,p:tot?Math.round(d/tot*100):0}}
+function taskRow(t,i,del){var w=["Today","This week","Later"][t.w||0],od=!t.rc&&!isDone(t)&&t.dd&&t.dd<TD,sm=[od?"⚠ Overdue":w,t.rc?"":t.dd,t.t,t.cat,t.rc?"↻ "+t.rc:"",t.pr==2?"High priority":""].filter(Boolean).join(" · ");
+var r='<button class="row'+(isDone(t)?' done':'')+'" data-t="'+i+'"><span class="chk">'+(isDone(t)?'✓':'')+'</span><span class="t"><b>'+esc(t.n)+'</b><small>'+esc(sm)+'</small></span><span class="tag">'+esc(t.i||'')+'</span></button>';
 return del?'<div class="wr">'+r+'<button class="x" data-te="'+i+'" aria-label="Edit task">✎</button><button class="x" data-x="'+i+'" aria-label="Delete task">×</button></div>':r}
 function home(){var s=stats(),h=new Date().getHours(),g=h<12?"Good morning":h<18?"Good afternoon":"Good evening",
-up=S.tasks.map(function(t,i){return[t,i]}).filter(function(x){return !x[0].d&&(x[0].w||0)==0&&x[0].t}).slice(0,3);
+up=S.tasks.map(function(t,i){return[t,i]}).filter(function(x){return !isDone(x[0])&&(x[0].w||0)==0&&x[0].t}).slice(0,3);
 return '<div class="top"><div><small style="color:var(--mu);font-size:16px">'+g+',</small><h1>'+esc(S.name.split(" ")[0])+' 👑</h1></div><button class="ic" data-go="more" data-pg="" aria-label="Settings">⚙</button></div>'+
 '<div class="card quote">“'+Q[new Date().getDate()%Q.length]+'”</div>'+
 '<div class="card prog"><div class="ring" style="--v:'+s.p+'"><span>'+s.p+'%</span></div><div><small>Progress</small><b>'+s.d+' / '+s.tot+' tasks</b><small style="margin-top:4px">Daily goal: '+Math.min(s.d,S.goal)+' / '+S.goal+(s.d>=S.goal?' ✓':'')+'</small></div></div>'+
